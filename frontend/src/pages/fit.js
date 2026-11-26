@@ -4,6 +4,7 @@ import {desk} from '../mill-state.js';
 import {actionForm, input, kilograms, mayWrite, select} from '../weights.js';
 import {status, titleBlock} from '../widgets.js';
 import {layers} from '../components/layers.js';
+import {reblendPanel} from '../components/reblend-panel.js';
 
 function recipe(box, payload) {
   const result = payload.result;
@@ -66,6 +67,7 @@ export async function fit(root, role) {
         }));
       return '计算完成';
     }) : status('作业员或复核员可生成配方。');
+  const workspace = el('div',{class:'workspace-split sieve'},el('section',{class:'action'},el('h2',{},'选择候选料批'),form,certain),reference);
   root.replaceChildren(titleBlock('配料 · CLR', '粒径配方对照', '计算每 50 g 的候选配方，优先保留满足场区容差的最大回收量。'),
-    el('div',{class:'workspace-split sieve'},el('section',{class:'action'},el('h2',{},'选择候选料批'),form,certain),reference));
+    workspace, await reblendPanel(role, zones));
 }

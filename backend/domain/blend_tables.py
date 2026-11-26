@@ -14,6 +14,10 @@ zones = Table(
     Column("new_coarse_pt", Integer, nullable=False),
     Column("max_clearance", Float, nullable=False),
     Column("max_reclaimed_pt", Integer, nullable=False),
+    # 试拌样本乐观版本：试拌筛单或被引用筛分变化时推进，启用落账时核对。
+    Column("sample_rev", Integer, nullable=False, default=0, server_default="0"),
+    # 当前启用的新料拟合配比回执编号（None 表示仍用标称占比）。
+    Column("active_cal_code", String(40), nullable=True),
     CheckConstraint("fine_pt + medium_pt + coarse_pt = 100"),
     CheckConstraint("new_fine_pt + new_medium_pt + new_coarse_pt = 100"),
     CheckConstraint("fine_pt > 0 AND medium_pt > 0 AND coarse_pt > 0"),

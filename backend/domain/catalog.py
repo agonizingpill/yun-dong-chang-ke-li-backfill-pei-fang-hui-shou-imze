@@ -45,4 +45,18 @@ def overview():
         records = [dict(row) for row in conn.execute(
             select(lots).order_by(lots.c.code).limit(100)).mappings()]
         specs = [dict(row) for row in conn.execute(select(zones).order_by(zones.c.code)).mappings()]
+        from domain.reblend import active_calibration
+        for spec in specs:
+            calibration = active_calibration(conn, spec["code"])
+            if calibration:
+                spec["active_calibration"] = {
+                    "code": calibration["code"],
+                    "parts": [calibration["fine"], calibration["medium"], calibration["coarse"]],
+                    "points": [calibration["fine_pt"], calibration["medium_pt"],
+                               calibration["coarse_pt"]],
+                    "fit_error": calibration["fit_error"],
+                    "nominal_error": calibration["nominal_error"],
+                }
+                spec["effective_new_parts"] = [calibration["fine"], calibration["medium"],
+                                               calibration["coarse"]]
         return {"lots": records, "zones": specs}

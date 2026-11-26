@@ -1,14 +1,14 @@
 from fastapi import APIRouter, Depends
 from core.auth import actor, allow
 from core.roles import REVIEW, WRITE
-from domain import blend_tables, catalog, field_routes, intake_tables, movements, planning, scale, screening
+from domain import blend_tables, catalog, field_routes, intake_tables, movements, planning, reblend_routes, scale, screening
 from domain.schema import Intake, Preview, Reserve, Screen, Weigh
 
 bay = APIRouter(prefix="/bay")
 sieve = APIRouter(prefix="/sieve")
 fit = APIRouter(prefix="/fit")
 scale_router = APIRouter(prefix="/weigh")
-routers = (bay, sieve, fit, scale_router, field_routes.router)
+routers = (bay, sieve, fit, scale_router, field_routes.router, reblend_routes.router)
 
 
 @bay.get("")

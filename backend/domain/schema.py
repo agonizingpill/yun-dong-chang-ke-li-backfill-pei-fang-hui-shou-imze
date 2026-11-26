@@ -39,3 +39,45 @@ class Reserve(Input):
 class Weigh(Input):
     line_code: Annotated[str, StringConstraints(min_length=1, max_length=32)]
     grams: Annotated[int, Field(gt=0, le=60_050, multiple_of=GRAM_STEP)]
+
+
+# --- 试拌拟合 / 启用的宽松载荷模型（HTTP 层同时支持别名字段与原始 dict） ---
+
+class TrialSieve(Input):
+    model_config = ConfigDict(extra="allow")
+    ticket_code: str | None = None
+    zone_code: str | None = None
+    fine_g: int | None = Field(default=None, ge=0, le=1000)
+    medium_g: int | None = Field(default=None, ge=0, le=1000)
+    coarse_g: int | None = Field(default=None, ge=0, le=1000)
+    foreign_g: int = Field(default=0, ge=0, le=1000)
+    zero_mode: ZeroMode | None = None
+
+
+class TrialReport(TrialSieve):
+    code: str | None = None
+
+
+class ReblendQuery(Input):
+    model_config = ConfigDict(extra="allow")
+    zone_code: Code | None = None
+    token: str | None = None
+
+
+class Calibrate(ReblendQuery):
+    pass
+
+
+class ActivateCalibration(Input):
+    model_config = ConfigDict(extra="allow")
+    code: str | None = None
+    zone_code: Code | None = None
+    token: str | None = None
+    idempotency_key: str | None = None
+    basis: str | None = None
+    sample_rev: int | None = None
+    trial: dict | None = None
+
+
+class EnableCalibration(ActivateCalibration):
+    pass

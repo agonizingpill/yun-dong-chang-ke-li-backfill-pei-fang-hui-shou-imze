@@ -27,6 +27,15 @@ def view(user, token):
         raise HTTPException(403, detail='仅提交人和复核员可查看计算')
     return {k: v for k, v in record.items() if k != 'owner'}
 
+
+def publish_ready(user, payload, result, token=None):
+    """同步计算完成后直接落一张 ready 凭证，供随后的落账/启用核对。"""
+    token = token or uuid4().hex
+    record = {'token': token, 'owner': user['sub'], 'status': 'ready',
+              'input': payload, 'result': result}
+    broker.set(f'compute:{token}', json.dumps(record, ensure_ascii=False, allow_nan=False), ex=86400)
+    return record
+
 def result(user, token):
     data = view(user, token)
     if data['status'] != 'ready':

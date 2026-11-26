@@ -56,4 +56,14 @@ docker compose exec -T backend python -m scripts.seed_demo
 
 `intake_tables.py`、`blend_tables.py`、`movements.py` 声明持久化结构。筛分在 `screening.py`，版本校验与锁料在 `planning.py`，审核发料与退订在 `scale.py`。补坪网格、占位和读数存于 `field_tables.py`，工单划定、实铺、测厚、复测及开场签字在 `fieldwork.py`。页面位于 `frontend/src/pages/`。枚举在 `backend/domain/rules.py` 和 `frontend/src/mill-state.js`，筛分、袋批和称量状态亦写入 SQLAlchemy 的 CHECK。角色由 `backend/core/roles.py`、`frontend/src/store.js` 共同定义。
 
+## 新料试拌拟合（reblend）
+
+标称新料粒径与试拌对不上时，配方页按场区收集**试拌筛单**（`trial_sieve_reports`，关联已发料称量单）。`domain/reblend.py` 用发料单每行**实秤**（`weigh_lines.actual_g`）和锁料时 `sample_revision` 钉住的**原筛分版**，按质量闭合反演每张单的回收料贡献，再以最小二乘拟合**新料三档占比**（`domain/learning.fit_fresh_parts`）。
+
+- 凑齐**三单**（三张不同发料单的最新试拌版）才拟合；按 `scale_movements` 的 consume 发料时间，**最近发料的一单整单留作盲验**，其余两单训练。
+- 盲验单上，拟合占比的混料 CLR 欧氏误差**严格小于**场区标称 `new_*_pt` 的误差才允许启用。
+- `POST /fit/reblend`（同义 `/fit/calibrate`）同步给出拟合结论与一次性 `token`；`POST /fit/activate`（同义 `/fit/enable`、`/fit/publish`、`/reblend/activate`）在**同一事务**内补录嵌套的 `trial` 筛单、核对 `sample_rev`/`basis` 乐观样本指纹、权威重算并发布 `fresh_calibrations` 回执。样本在拟合后变化返回 **409 stale_sample** 并整体回滚。
+- 相同 `code`/`receipt_code`、`Idempotency-Key` 请求头或 `token` 的重试直接返回原回执（200，`replayed:true`），不重复发布。
+- 启用后 `/fit` 预览快照里的 `cal_code` 与场区当前版本不一致时，`/fit/reserve` 返回 409，必须重算；启用前已锁的称量单保留自己的 `weigh_lines.required_g` 与筛分版本，秤读、签发仍照原方进行。
+
 源码使用 MIT 许可，见 `LICENSE`。

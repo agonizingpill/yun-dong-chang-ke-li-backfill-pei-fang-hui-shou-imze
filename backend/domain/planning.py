@@ -6,6 +6,7 @@ from domain.blend_tables import lines, tickets, zones
 from domain.catalog import lookup, screen_for
 from domain.intake_tables import lots
 from domain.movements import post
+from domain.reblend import active_calibration
 from domain.rules import BINS, LotState, TicketState
 
 
@@ -21,6 +22,7 @@ def assess(form, user):
         raise HTTPException(422, "每个回收批只能选择一次")
     with transaction() as conn:
         zone = lookup(conn, zones, form.zone_code)
+        calibration = active_calibration(conn, zone["code"])
         batches = []
         for code in sorted(form.lot_codes):
             lot = lookup(conn, lots, code)
@@ -29,16 +31,35 @@ def assess(form, user):
             batches.append({"code": code, "revision": lot["sieve_revision"],
                             "free_g": lot["available_g"] - lot["reserved_g"],
                             "sieve": [sample[name + "_g"] for name in BINS], "zero_mode": sample["zero_mode"]})
-    return submit(user, {"zone": zone, "batches": batches, "total_g": form.total_g})
+    payload = {"zone": zone, "batches": batches, "total_g": form.total_g,
+               "cal_code": calibration["code"] if calibration else None}
+    if calibration:
+        payload["fresh_parts"] = [calibration["fine"], calibration["medium"], calibration["coarse"]]
+    return submit(user, payload)
 
 
 def reserve(form, user):
     computation = result(user, form.token)
     snapshot = computation["input"]
     grade = computation["result"]
+    if snapshot.get("kind") == "reblend" or "lines" not in grade:
+        raise HTTPException(409, "该凭证是试拌拟合结果，请重新计算可锁料配方")
     revisions = {item["code"]: item["revision"] for item in snapshot["batches"]}
+    zone_code = snapshot.get("zone_code") or (snapshot.get("zone") or {}).get("code")
+    if not zone_code:
+        raise HTTPException(409, "计算凭证缺少场区信息，请重新计算配方")
     with transaction() as conn:
-        zone = lookup(conn, zones, snapshot["zone"]["code"])
+        zone = lookup(conn, zones, zone_code)
+        # 启用新料拟合配比后，基于旧标称占比的预览一律失效，必须重算。
+        current = active_calibration(conn, zone["code"])
+        current_code = current["code"] if current else None
+        if "cal_code" in snapshot:
+            stale = snapshot.get("cal_code") != current_code
+        else:
+            # 无版本标记的历史/异构凭证：场区一旦启用即视为旧预览。
+            stale = current_code is not None
+        if stale:
+            raise HTTPException(409, "新料配比已启用新版本，旧预览已失效，请重新计算后再锁料")
         conn.execute(tickets.insert().values(
             code=form.code, zone_code=zone["code"], total_g=grade["total_g"], clearance=grade["distance"],
             target_clr=grade["target_clr"], blend_clr=grade["blend_clr"], state=TicketState.RESERVED,

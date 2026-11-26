@@ -56,3 +56,12 @@ label span { display:block; color:var(--soft); font-size:.875em }
 @media(max-width:970px) { .work, .work.flip { grid-template-columns:1fr } }
 @media(max-width:720px) { .shell,.welcome { display:block } nav { flex-direction:row; flex-wrap:wrap; border-right:0; border-bottom:1px solid var(--line) } nav a { border-left:0; border-bottom:2px solid transparent; padding:.35rem .5rem } .top { gap:.45rem } }
 @media(prefers-reduced-motion:reduce) { * { animation:none!important } }
+
+/* 新料试拌拟合面板 */
+.reblend-panel { margin-top: clamp(1.2rem, 3vw, 2rem); display: grid; gap: .8rem; }
+.reblend-panel .workspace-split { margin: 0; }
+.trial-row { border: 1px solid var(--line); border-radius: 8px; padding: .55rem .8rem; margin: .55rem 0; background: color-mix(in oklab, var(--panel, #fff) 92%, transparent); }
+.trial-row summary { cursor: pointer; font-weight: 600; }
+.combined-enable { margin-top: 1rem; padding-top: .8rem; border-top: 1px dashed var(--line); }
+.ok-text { color: oklch(42% .11 150); }
+.warn-text { color: oklch(45% .17 60); }
